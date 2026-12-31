@@ -1,11 +1,21 @@
 import React from 'react'
 import { useSelector } from 'react-redux'
 import { useNavigate, Link } from 'react-router'
+import { logout } from '../../auth/service/auth.api'
 
 const Nav = () => {
     const navigate = useNavigate()
     const user = useSelector(state => state.auth.user)
     const cartItems = useSelector(state => state.cart?.items)
+
+    async function handleLogout() {
+        try {
+            await logout()
+            window.location.assign('/')
+        } catch {
+            alert('Logout failed, please try again')
+        }
+    }
 
     return (
         <nav className="px-8 lg:px-16 xl:px-24 pt-10 pb-6 flex items-center justify-between border-b" style={{ borderColor: '#e4e2df' }}>
@@ -22,6 +32,8 @@ const Nav = () => {
                         {user.role === 'seller' && (
                             <Link to="/seller/dashboard" className="transition-colors hover:text-[#C9A96E]">Seller Dashboard</Link>
                         )}
+                        <Link to="/orders" className="transition-colors hover:text-[#C9A96E]">Orders</Link>
+                        <button type="button" onClick={handleLogout} className="uppercase tracking-[0.2em] cursor-pointer hover:text-[#C9A96E]">Logout</button>
                         <Link
                             to="/cart"
                             className="relative flex items-center hover:opacity-70 transition-opacity"

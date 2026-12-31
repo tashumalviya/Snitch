@@ -70,6 +70,7 @@ const CreateProduct = () => {
             navigate('/');
         } catch (err) {
             console.error('Failed to create product', err);
+            alert(err.response?.data?.message || 'Product upload failed');
         } finally {
             setIsSubmitting(false);
         }

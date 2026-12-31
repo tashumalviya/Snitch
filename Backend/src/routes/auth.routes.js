@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { validateRegisterUser, validateLoginUser } from "../validator/auth.validator.js";
-import { getMe, googleCallback, login, register } from "../controllers/auth.controller.js";
+import { getMe, googleCallback, login, register, logout } from "../controllers/auth.controller.js";
 import passport from "passport";
 import { config } from "../config/config.js";
 import { authenticateUser } from "../middlewares/auth.middleware.js";
@@ -21,7 +21,7 @@ router.get("/google",
 router.get("/google/callback",
     passport.authenticate("google", {
         session: false,
-        failureRedirect: config.NODE_ENV == "development" ? "http://localhost:5173/login" : "/login"
+        failureRedirect: `${config.FRONTEND_URL}/login`
     }),
     googleCallback,
 )
@@ -33,5 +33,7 @@ router.get("/google/callback",
  * @access Private
  */
 router.get('/me', authenticateUser, getMe)
+
+router.post("/logout", logout)
 
 export default router;

@@ -23,25 +23,11 @@ const tokens = {
 
 const Cart = () => {
     const cart = useSelector(state => state.cart)
-    const { handleGetCart, handleIncrementCartItem, handleCreateCartOrder, handleVerifyCartOrder } = useCart()
+    const { handleGetCart, handleIncrementCartItem, handleCreateCartOrder, handleVerifyCartOrder, handleDecrementCartItem, handleRemoveCartItem } = useCart()
     const navigate = useNavigate()
     const { error, isLoading, Razorpay } = useRazorpay();
-    const user = useSelector(state => state.user)
+    const user = useSelector(state => state.auth.user)
 
-    /* Local quantity state — key: cartItem._id, value: number */
-    const [ quantities, setQuantities ] = useState({})
-
-    useEffect(() => {
-        handleGetCart()
-    }, [])
-
-
-    const changeQty = (id, delta) => {
-        setQuantities(prev => ({
-            ...prev,
-            [ id ]: Math.max(1, (prev[ id ] ?? 1) + delta),
-        }))
-    }
     /* ─── Helpers ─── */
     const getVariantDetails = (product, variantId) => {
         if (!product?.variants || !variantId) return null
@@ -58,8 +44,16 @@ const Cart = () => {
         `${currency} ${Number(amount).toLocaleString('en-IN')}`
 
 
+    const [ address, setAddress ] = useState({ fullName: '', phone: '', line1: '', city: '', state: '', pincode: '' })
+
     async function handleCheckout() {
-        const order = await handleCreateCartOrder()
+        let order
+        try {
+            order = await handleCreateCartOrder(address)
+        } catch (err) {
+            alert(err.response?.data?.message || "Could not start checkout")
+            return
+        }
         console.log(order)
 
 
@@ -72,7 +66,12 @@ const Cart = () => {
             order_id: order.id, // Generate order_id on server
             handler: async (response) => {
 
-                const isValid = await handleVerifyCartOrder(response)
+                let isValid = false
+                try {
+                    isValid = await handleVerifyCartOrder(response)
+                } catch (err) {
+                    alert(err.response?.data?.message || "Payment verification failed")
+                }
 
                 if (isValid) {
                     navigate(`/order-success?order_id=${response?.razorpay_order_id}`)
@@ -211,7 +210,7 @@ const Cart = () => {
                                     const variantDetail = getVariantDetails(product, variantId)
                                     const imageUrl = getDisplayImage(product, variantDetail)
                                     const displayPrice = price ?? variantDetail?.price ?? product?.price
-                                    const qty = quantities[ _id ] ?? item.quantity ?? 1
+                                    const qty = item.quantity ?? 1
                                     const attributes = variantDetail?.attributes ?? {}
                                     const stock = variantDetail?.stock
                                     const variantPrice = variantDetail?.price
@@ -219,7 +218,7 @@ const Cart = () => {
 
                                     return (
                                         <div
-                                            key={_id}
+                                            key={item._id}
                                             className="flex gap-6 md:gap-8 p-6 md:p-8 transition-all duration-300"
                                             style={{ backgroundColor: tokens.surfaceLow }}
                                         >
@@ -319,7 +318,7 @@ const Cart = () => {
                                                     >
                                                         <button
                                                             id={`qty-dec-${_id}`}
-                                                            onClick={() => changeQty(_id, -1)}
+                                                            onClick={() => handleDecrementCartItem({ productId: _id, variantId })}
                                                             className="w-9 h-9 flex items-center justify-center text-sm font-light transition-colors hover:opacity-60"
                                                             style={{ color: tokens.onSurface, borderRight: `1px solid ${tokens.outlineVariant}` }}
                                                             aria-label="Decrease quantity"
@@ -334,7 +333,7 @@ const Cart = () => {
                                                         </span>
                                                         <button
                                                             id={`qty-inc-${_id}`}
-                                                            onClick={() => handleIncrementCartItem({ productId: _id, variantId })}
+                                                            onClick={() => handleIncrementCartItem({ productId: _id, variantId }).catch(err => alert(err.response?.data?.message || "Could not update"))}
                                                             className="w-9 h-9 flex items-center justify-center text-sm font-light transition-colors hover:opacity-60"
                                                             style={{ color: tokens.onSurface, borderLeft: `1px solid ${tokens.outlineVariant}` }}
                                                             aria-label="Increase quantity"
@@ -346,6 +345,7 @@ const Cart = () => {
                                                     {/* Remove */}
                                                     <button
                                                         id={`remove-${_id}`}
+                                                        onClick={() => handleRemoveCartItem({ productId: _id, variantId })}
                                                         className="text-[10px] uppercase tracking-[0.22em] font-medium transition-all duration-200 hover:underline hover:opacity-70"
                                                         style={{ color: tokens.muted }}
                                                     >
@@ -469,6 +469,19 @@ const Cart = () => {
                                 </div>
 
                                 {/* Primary CTA */}
+                                <div className="flex flex-col gap-3 mb-4">
+                                    <p className="text-[11px] uppercase tracking-[0.25em]">Delivery Address</p>
+                                    {[ [ 'fullName', 'Full name' ], [ 'phone', 'Phone' ], [ 'line1', 'House no, street, area' ], [ 'city', 'City' ], [ 'state', 'State' ], [ 'pincode', 'Pincode' ] ].map(([ key, label ]) => (
+                                        <input
+                                            key={key}
+                                            aria-label={label}
+                                            placeholder={label}
+                                            value={address[ key ]}
+                                            onChange={(e) => setAddress({ ...address, [ key ]: e.target.value })}
+                                            className="w-full border-b bg-transparent py-2 text-sm outline-none"
+                                        />
+                                    ))}
+                                </div>
                                 <button
                                     id="proceed-checkout"
                                     className="w-full py-4 mb-3 text-[11px] uppercase tracking-[0.25em] font-medium transition-all duration-300"

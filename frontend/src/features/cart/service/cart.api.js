@@ -25,8 +25,8 @@ export const incrementCartItemApi = async ({ productId, variantId }) => {
     return response.data
 }
 
-export const createCartOrder = async () => {
-    const response = await cartApiInstance.post("/payment/create/order")
+export const createCartOrder = async (address) => {
+    const response = await cartApiInstance.post("/payment/create/order", { address })
     return response.data
 }
 
@@ -37,5 +37,20 @@ export const verifyCartOrder = async ({ razorpay_order_id, razorpay_payment_id, 
         razorpay_signature
     })
 
+    return response.data
+}
+
+export const decrementCartItemApi = async ({ productId, variantId }) => {
+    const response = await cartApiInstance.patch(`/quantity/decrement/${productId}/${variantId}`)
+    return response.data
+}
+
+export const removeCartItemApi = async ({ productId, variantId }) => {
+    const response = await cartApiInstance.delete(`/item/${productId}/${variantId}`)
+    return response.data
+}
+
+export const getMyOrders = async () => {
+    const response = await cartApiInstance.get("/orders")
     return response.data
 }

@@ -30,4 +30,14 @@ export const paymentItemModel = sequelize.define("paymentItem", {
     priceCurrency: { type: DataTypes.ENUM(...CURRENCIES), allowNull: true }
 }, { tableName: "payment_items" });
 
+export const orderAddressModel = sequelize.define("orderAddress", {
+    paymentId: { type: DataTypes.UUID, primaryKey: true },
+    fullName: { type: DataTypes.STRING(100), allowNull: false },
+    phone: { type: DataTypes.STRING(15), allowNull: false },
+    line1: { type: DataTypes.STRING(255), allowNull: false },
+    city: { type: DataTypes.STRING(100), allowNull: false },
+    state: { type: DataTypes.STRING(100), allowNull: false },
+    pincode: { type: DataTypes.STRING(6), allowNull: false }
+}, { tableName: "order_addresses" });
+
 export default paymentModel;

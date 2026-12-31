@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useProduct } from '../hooks/useProduct';
 import { Link } from 'react-router';
@@ -10,9 +10,13 @@ const Home = () => {
     const { handleGetAllProducts } = useProduct();
 
     const navigate = useNavigate();
+    const [ loading, setLoading ] = useState(true);
+    const [ error, setError ] = useState('');
 
     useEffect(() => {
-        handleGetAllProducts();
+        handleGetAllProducts()
+            .catch(() => setError('Could not load products. Please refresh.'))
+            .finally(() => setLoading(false));
     }, []);
 
     return (
@@ -47,7 +51,9 @@ const Home = () => {
                     </div>
 
                     {/* ── Product Grid ── */}
-                    {products && products.length > 0 ? (
+                    {loading || error ? (
+                        <p className="py-24 text-center text-sm">{error || 'Loading products...'}</p>
+                    ) : products && products.length > 0 ? (
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-8 gap-y-16 pb-32">
                             {products.map(product => {
                                 const imageUrl = product.images && product.images.length > 0

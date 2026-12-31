@@ -31,3 +31,7 @@ export async function getMe() {
 
     return response.data
 }
+
+export async function logout() {
+    await authApiInstance.post("/logout")
+}

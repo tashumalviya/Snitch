@@ -28,6 +28,7 @@ const Login = () => {
             }
         } catch (error) {
             console.error("Login failed", error);
+            alert(error.response?.data?.message || error.response?.data?.errors?.[0]?.msg || "Login failed");
         }
     };
 

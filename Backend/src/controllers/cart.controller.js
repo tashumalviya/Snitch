@@ -1,4 +1,7 @@
+import { Op } from "sequelize";
+import { sequelize } from "../config/sequelize.js";
 import {
+    orderAddressModel,
     cartModel,
     cartItemModel,
     variantModel,
@@ -7,7 +10,7 @@ import {
     paymentItemModel
 } from "../models/index.js";
 import { stockOfVariant } from "../dao/product.dao.js";
-import { createOrder } from "../services/payment.service.js";
+import { createOrder, refundPayment } from "../services/payment.service.js";
 import { getCartDetails } from "../dao/cart.dao.js";
 import { validatePaymentVerification } from "razorpay/dist/utils/razorpay-utils.js";
 import { config } from "../config/config.js";
@@ -147,6 +150,15 @@ export const incrementCartItemQuantity = async (req, res) => {
 export const createOrderController = async (req, res) => {
 
 
+    const address = {}
+    for (const key of [ "fullName", "phone", "line1", "city", "state", "pincode" ]) {
+        address[ key ] = String(req.body?.address?.[ key ] ?? "").trim()
+        if (!address[ key ]) return res.status(400).json({ message: "Please fill the full address", success: false })
+    }
+    if (!/^[6-9]\d{9}$/.test(address.phone) || !/^\d{6}$/.test(address.pincode)) {
+        return res.status(400).json({ message: "Enter a valid 10 digit phone and 6 digit pincode", success: false })
+    }
+
     const cart = await getCartDetails(req.user.id)
 
     if (!cart) {
@@ -156,6 +168,16 @@ export const createOrderController = async (req, res) => {
         })
     }
 
+    for (const item of cart.items) {
+        if (item.quantity > item.product.variants.stock) {
+            return res.status(400).json({ message: `Only ${item.product.variants.stock} left for ${item.product.title}`, success: false })
+        }
+    }
+
+    if (cart.items.some(item => item.product.variants.price.currency !== cart.currency)) {
+        return res.status(400).json({ message: "Please checkout items of one currency at a time", success: false })
+    }
+
     const order = await createOrder({ amount: cart.totalPrice, currency: cart.currency })
 
     await paymentModel.create({
@@ -163,6 +185,7 @@ export const createOrderController = async (req, res) => {
         razorpayOrderId: order.id,
         priceAmount: cart.totalPrice,
         priceCurrency: cart.currency,
+        address,
         orderItems: cart.items.map(item => ({
             title: item.product.title,
             productId: item.product._id,
@@ -174,7 +197,10 @@ export const createOrderController = async (req, res) => {
             priceCurrency: item.product.variants.price.currency || item.product.price.currency
         }))
     }, {
-        include: [ { model: paymentItemModel, as: "orderItems" } ]
+        include: [
+            { model: paymentItemModel, as: "orderItems" },
+            { model: orderAddressModel, as: "address" }
+        ]
     })
 
     return res.status(200).json({
@@ -194,6 +220,7 @@ export const verifyOrderController = async (req, res) => {
     const payment = await paymentModel.findOne({
         where: {
             razorpayOrderId: razorpay_order_id,
+            userId: req.user.id,
             status: "pending"
         }
     })
@@ -220,14 +247,81 @@ export const verifyOrderController = async (req, res) => {
         })
     }
 
-    payment.status = "paid"
-    payment.razorpayPaymentId = razorpay_payment_id
-    payment.razorpaySignature = razorpay_signature
+    try {
+        await sequelize.transaction(async (transaction) => {
+            const [ claimed ] = await paymentModel.update({
+                status: "paid",
+                razorpayPaymentId: razorpay_payment_id,
+                razorpaySignature: razorpay_signature
+            }, { where: { id: payment.id, status: "pending" }, transaction })
 
-    await payment.save()
+            if (!claimed) return
+
+            const items = await paymentItemModel.findAll({ where: { paymentId: payment.id }, transaction })
+            const cart = await cartModel.findOne({ where: { userId: payment.userId }, transaction })
+
+            for (const item of items) {
+                const [ updated ] = await variantModel.update(
+                    { stock: sequelize.literal(`stock - ${Number(item.quantity)}`) },
+                    { where: { id: item.variantId, stock: { [ Op.gte ]: item.quantity } }, transaction }
+                )
+                if (!updated) throw new Error("OUT_OF_STOCK")
+
+                if (cart) {
+                    await cartItemModel.destroy({ where: { cartId: cart.id, variantId: item.variantId }, transaction })
+                }
+            }
+        })
+    } catch (error) {
+        if (error.message !== "OUT_OF_STOCK") throw error
+
+        await refundPayment(razorpay_payment_id)
+        await payment.update({ status: "failed", razorpayPaymentId: razorpay_payment_id })
+
+        return res.status(409).json({ message: "Item went out of stock. Your payment is being refunded.", success: false })
+    }
 
     return res.status(200).json({
         message: "Payment verified successfully",
         success: true
     })
+}
+
+const findOwnCartItem = async (req) => {
+    const { productId, variantId } = req.params
+    const cart = await cartModel.findOne({ where: { userId: req.user.id } })
+    if (!cart) return null
+    return cartItemModel.findOne({ where: { cartId: cart.id, productId, variantId } })
+}
+
+export const decrementCartItemQuantity = async (req, res) => {
+    const item = await findOwnCartItem(req)
+    if (!item) return res.status(404).json({ message: "Item not found", success: false })
+
+    if (item.quantity > 1) await item.decrement("quantity", { by: 1 })
+
+    return res.status(200).json({ message: "Quantity updated", success: true })
+}
+
+export const removeCartItem = async (req, res) => {
+    const item = await findOwnCartItem(req)
+    if (!item) return res.status(404).json({ message: "Item not found", success: false })
+
+    await item.destroy()
+
+    return res.status(200).json({ message: "Item removed", success: true })
+}
+
+export const getMyOrders = async (req, res) => {
+    const orders = await paymentModel.findAll({
+        where: { userId: req.user.id, status: { [ Op.ne ]: "pending" } },
+        attributes: [ "id", "status", "priceAmount", "priceCurrency", "createdAt" ],
+        include: [
+            { model: paymentItemModel, as: "orderItems" },
+            { model: orderAddressModel, as: "address" }
+        ],
+        order: [ [ "createdAt", "DESC" ] ]
+    })
+
+    return res.status(200).json({ success: true, orders })
 }

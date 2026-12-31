@@ -22,6 +22,7 @@ const Register = () => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        try {
         await handleRegister({
             email: formData.email,
             contact: formData.contactNumber,
@@ -30,6 +31,9 @@ const Register = () => {
             fullname: formData.fullName
         });
         navigate("/");
+        } catch (error) {
+            alert(error.response?.data?.message || error.response?.data?.errors?.[0]?.msg || "Registration failed");
+        }
     };
 
     const inputStyle = {

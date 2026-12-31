@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { useProduct } from '../hooks/useProduct';
+import { updateVariantStock } from '../service/product.api';
 import { useParams } from 'react-router';
 
 // Helper icons
@@ -54,6 +55,15 @@ const SellerProductDetails = () => {
     setLocalVariants(updatedVariants);
   };
 
+  const saveStock = async (variant) => {
+    if (!variant._id) return;
+    try {
+      await updateVariantStock(productId, variant._id, variant.stock);
+    } catch (error) {
+      alert(error.response?.data?.message || "Stock not saved");
+    }
+  };
+
   // Handlers for New Variant Form
   const handleAddNewVariant = async () => {
     // Validate required at least one attribute to be filled
@@ -82,6 +92,7 @@ const SellerProductDetails = () => {
     setIsAddingVariant(false);
 
     await handleAddProductVariant(productId, variantToSave)
+    await fetchProductDetails()
 
     // Reset form
     // Note: should ideally revoke old object URLs as well to prevent memory leaks if it were a long-lived SPA
@@ -392,6 +403,7 @@ const SellerProductDetails = () => {
                         type="number"
                         value={variant.stock || 0}
                         onChange={(e) => handleStockChange(idx, e.target.value)}
+                        onBlur={() => saveStock(variant)}
                         className="w-20 bg-transparent border-b border-[#d0c5b5] py-1 text-right focus:outline-none focus:border-[#745a27] font-serif text-lg"
                       />
                     </div>

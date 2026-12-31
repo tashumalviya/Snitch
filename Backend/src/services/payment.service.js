@@ -9,7 +9,7 @@ const razorpay = new Razorpay({
 
 export const createOrder = async ({ amount, currency = "INR" }) => {
     const options = {
-        amount: amount * 100, // amount in the smallest currency unit
+        amount: Math.round(amount * 100), // amount in the smallest currency unit
         currency,
     }
 
@@ -17,3 +17,5 @@ export const createOrder = async ({ amount, currency = "INR" }) => {
 
     return order
 }
+
+export const refundPayment = (paymentId) => razorpay.payments.refund(paymentId, {})

@@ -18,7 +18,7 @@ app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 app.use(cors({
     origin: config.FRONTEND_URL,
-    methods: [ "GET", "POST", "PUT", "DELETE" ],
+    methods: [ "GET", "POST", "PUT", "PATCH", "DELETE" ],
     credentials: true
 }))
 
@@ -28,7 +28,7 @@ app.use(passport.initialize());
 passport.use(new GoogleStrategy({
     clientID: config.GOOGLE_CLIENT_ID,
     clientSecret: config.GOOGLE_CLIENT_SECRET,
-    callbackURL: "/api/auth/google/callback"
+    callbackURL: `${config.FRONTEND_URL}/api/auth/google/callback`
 }, (accessToken, refreshToken, profile, done) => {
     return done(null, profile);
 }))
@@ -40,4 +40,10 @@ app.get("/", (_req, res) => {
 app.use("/api/auth", authRouter);
 app.use("/api/products", productRouter);
 app.use("/api/cart", cartRouter);
+app.use((err, _req, res, _next) => {
+    console.error(err);
+    const status = err.name === "MulterError" ? 400 : (err.status || 500);
+    res.status(status).json({ success: false, message: status < 500 ? err.message : "Server error" });
+});
+
 export default app;

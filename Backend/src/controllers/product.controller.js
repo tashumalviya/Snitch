@@ -6,7 +6,7 @@ import { serializeProduct } from "../utils/serialize.js";
 const withVariants = {
     include: [ { model: variantModel, as: "variants" } ],
     order: [
-        [ "createdAt", "ASC" ],
+        [ "createdAt", "DESC" ],
         [ { model: variantModel, as: "variants" }, "createdAt", "ASC" ]
     ]
 }
@@ -109,6 +109,12 @@ export async function addProductVariant(req, res) {
         })
     }
 
+    const { priceAmount, stock: newStock } = req.body;
+    const badPrice = priceAmount && priceAmount !== "undefined" && !(Number(priceAmount) > 0);
+    if (badPrice || !Number.isInteger(Number(newStock || 0)) || Number(newStock || 0) < 0) {
+        return res.status(400).json({ message: "Invalid price or stock", success: false })
+    }
+
     const files = req.files || [];
     const uploaded = await Promise.all(files.map(async (file) => {
         return await uploadFile({
@@ -139,4 +145,25 @@ export async function addProductVariant(req, res) {
         product: serializeProduct(updatedProduct)
     })
 
+}
+
+
+export async function updateVariantStock(req, res) {
+    const { productId, variantId } = req.params;
+    const stock = Number(req.body.stock);
+
+    if (!Number.isInteger(stock) || stock < 0) {
+        return res.status(400).json({ message: "Stock must be 0 or more", success: false })
+    }
+
+    const product = await productModel.findOne({ where: { id: productId, sellerId: req.user.id } });
+    const variant = product && await variantModel.findOne({ where: { id: variantId, productId } });
+
+    if (!variant) {
+        return res.status(404).json({ message: "Variant not found", success: false })
+    }
+
+    await variant.update({ stock });
+
+    return res.status(200).json({ message: "Stock updated", success: true })
 }

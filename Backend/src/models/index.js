@@ -2,7 +2,7 @@ import userModel from "./user.model.js";
 import productModel from "./product.model.js";
 import variantModel from "./variant.model.js";
 import cartModel, { cartItemModel } from "./cart.model.js";
-import paymentModel, { paymentItemModel } from "./payment.model.js";
+import paymentModel, { paymentItemModel, orderAddressModel } from "./payment.model.js";
 
 // User <-> Product (seller)
 userModel.hasMany(productModel, { foreignKey: "sellerId", as: "products" });
@@ -26,4 +26,7 @@ paymentModel.belongsTo(userModel, { foreignKey: "userId" });
 paymentModel.hasMany(paymentItemModel, { foreignKey: "paymentId", as: "orderItems", onDelete: "CASCADE" });
 paymentItemModel.belongsTo(paymentModel, { foreignKey: "paymentId" });
 
-export { userModel, productModel, variantModel, cartModel, cartItemModel, paymentModel, paymentItemModel };
+paymentModel.hasOne(orderAddressModel, { foreignKey: "paymentId", as: "address", onDelete: "CASCADE" });
+orderAddressModel.belongsTo(paymentModel, { foreignKey: "paymentId" });
+
+export { orderAddressModel, userModel, productModel, variantModel, cartModel, cartItemModel, paymentModel, paymentItemModel };

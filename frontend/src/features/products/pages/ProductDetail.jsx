@@ -15,6 +15,17 @@ const ProductDetail = () => {
 
 
 
+    async function addToCart(goToCart) {
+        if (!activeVariant) return alert("This product has no variant available yet")
+        try {
+            await handleAddItem({ productId: product._id, variantId: activeVariant._id })
+            goToCart ? navigate('/cart') : alert("Added to cart")
+        } catch (error) {
+            if (error.response?.status === 401) return navigate('/login')
+            alert(error.response?.data?.message || "Could not add to cart")
+        }
+    }
+
     async function fetchProductDetails() {
         try {
             const data = await handleGetProductById(productId);
@@ -268,17 +279,13 @@ const ProductDetail = () => {
                                         e.currentTarget.style.backgroundColor = '#1b1c1a';
                                         e.currentTarget.style.color = '#fbf9f6';
                                     }}
-                                    onClick={() => {
-                                        handleAddItem({
-                                            productId: product._id,
-                                            variantId: activeVariant._id
-                                        })
-                                    }}
+                                    onClick={() => addToCart(false)}
                                 >
                                     Add to Cart
                                 </button>
 
                                 <button
+                                    onClick={() => addToCart(true)}
                                     className="w-full py-4 text-[11px] uppercase tracking-[0.25em] font-medium transition-all duration-300 border"
                                     style={{
                                         backgroundColor: 'transparent',

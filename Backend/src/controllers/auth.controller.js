@@ -113,7 +113,7 @@ export const googleCallback = async (req, res) => {
 
     res.cookie("token", token, cookieOptions)
     
-    res.redirect("http://localhost:5173/")
+    res.redirect(config.FRONTEND_URL)
 }
 
 export const getMe = async (req, res) => {
@@ -130,4 +130,10 @@ export const getMe = async (req, res) => {
             role: user.role
         }
     })
+}
+
+export const logout = async (_req, res) => {
+    const { maxAge, ...options } = cookieOptions
+    res.clearCookie("token", options)
+    res.status(200).json({ message: "Logged out", success: true })
 }
